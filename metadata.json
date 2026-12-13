@@ -1,0 +1,8 @@
+{
+  "name": "Bot Nota Pulsa Sync",
+  "description": "Bot Telegram serverless untuk cek nota, riwayat transaksi, cetak ulang bukti transaksi, dan gambar nota Pulsa Sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
