@@ -1,5 +1,4 @@
 import { Bot, InputFile } from 'grammy';
-import { renderReceiptPng } from '../../services/image-generator.js';
 import { normalizeTransactionId } from '../../utils/validation.js';
 import { BotContext } from '../context.js';
 import { buildReceiptActionsKeyboard } from '../keyboards.js';
@@ -31,6 +30,7 @@ export function registerImageHandlers(bot: Bot<BotContext>): void {
         telegramUserId: ctx.auth.telegramUserId,
       });
 
+      const { renderReceiptPng } = await import('../../services/image-generator.js');
       const pngBuffer = renderReceiptPng(receipt, {
         watermark: ctx.services.env.receiptWatermark,
         timeZone: ctx.services.env.receiptTimezone,
@@ -85,6 +85,7 @@ export function registerImageHandlers(bot: Bot<BotContext>): void {
         return;
       }
 
+      const { renderReceiptPng } = await import('../../services/image-generator.js');
       const pngBuffer = renderReceiptPng(receipt, {
         watermark: ctx.services.env.receiptWatermark,
         timeZone: ctx.services.env.receiptTimezone,

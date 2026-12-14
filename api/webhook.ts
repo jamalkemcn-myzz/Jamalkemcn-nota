@@ -16,7 +16,11 @@ let botInitPromise: Promise<void> | null = null;
 async function getInitializedBot(): Promise<Bot<BotContext>> {
   if (!cachedBot) {
     cachedBot = createBot();
-    botInitPromise = cachedBot.init();
+    botInitPromise = cachedBot.init().catch((err) => {
+      cachedBot = null;
+      botInitPromise = null;
+      throw err;
+    });
   }
   if (botInitPromise) {
     await botInitPromise;
@@ -70,7 +74,11 @@ export async function handleWebhookRequest(
   let expectedSecret: string;
   try {
     expectedSecret = options.expectedSecret ?? getEnv().telegramWebhookSecret;
-  } catch {
+  } catch (error) {
+    console.error(
+      '[BotNotaPulsaSync] Configuration error:',
+      error instanceof Error ? error.message : 'Invalid environment configuration'
+    );
     res.status(500).json({ ok: false, error: 'Server configuration error' });
     return;
   }

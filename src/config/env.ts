@@ -43,12 +43,9 @@ const rawEnvSchema = z.object({
   TELEGRAM_WEBHOOK_SECRET: z
     .string()
     .trim()
-    .min(16, 'TELEGRAM_WEBHOOK_SECRET minimal 16 karakter untuk keamanan webhook.'),
-  PULSASYNC_API_URL: z.string().trim().min(1, 'PULSASYNC_API_URL wajib diisi.'),
-  PULSASYNC_RECEIPT_API_SECRET: z
-    .string()
-    .trim()
-    .min(16, 'PULSASYNC_RECEIPT_API_SECRET minimal 16 karakter.'),
+    .min(1, 'TELEGRAM_WEBHOOK_SECRET wajib diisi.'),
+  PULSASYNC_API_URL: z.string().trim().optional().default(''),
+  PULSASYNC_RECEIPT_API_SECRET: z.string().trim().optional().default(''),
   ADMIN_TELEGRAM_IDS: z.string().optional().default(''),
   RECEIPT_WATERMARK: z.string().trim().optional().default('Pulsa Sync'),
   RECEIPT_TIMEZONE: z.string().trim().optional().default('Asia/Jakarta'),
@@ -82,21 +79,29 @@ export function parseBotEnv(source: Record<string, string | undefined> = process
   const data = parsed.data;
   const isProduction = data.NODE_ENV === 'production' || data.VERCEL === '1';
 
-  let apiUrl: URL;
-  try {
-    apiUrl = new URL(data.PULSASYNC_API_URL);
-  } catch {
-    throw new Error('PULSASYNC_API_URL bukan URL yang valid.');
-  }
+  let normalizedApiUrl = '';
+  if (data.PULSASYNC_API_URL !== '') {
+    let apiUrl: URL;
+    try {
+      apiUrl = new URL(data.PULSASYNC_API_URL);
+    } catch {
+      throw new Error('PULSASYNC_API_URL bukan URL yang valid.');
+    }
 
-  const hostname = apiUrl.hostname.toLowerCase();
-  if (BLOCKED_HOSTS.has(hostname)) {
-    throw new Error('PULSASYNC_API_URL mengarah ke host yang tidak diizinkan.');
-  }
+    const hostname = apiUrl.hostname.toLowerCase();
+    if (BLOCKED_HOSTS.has(hostname)) {
+      throw new Error('PULSASYNC_API_URL mengarah ke host yang tidak diizinkan.');
+    }
 
-  const isLocalDevHost = hostname === 'localhost' || hostname === '127.0.0.1';
-  if (apiUrl.protocol !== 'https:' && !(apiUrl.protocol === 'http:' && !isProduction && isLocalDevHost)) {
-    throw new Error('PULSASYNC_API_URL wajib menggunakan HTTPS.');
+    const isLocalDevHost = hostname === 'localhost' || hostname === '127.0.0.1';
+    if (
+      apiUrl.protocol !== 'https:' &&
+      !(apiUrl.protocol === 'http:' && !isProduction && isLocalDevHost)
+    ) {
+      throw new Error('PULSASYNC_API_URL wajib menggunakan HTTPS.');
+    }
+
+    normalizedApiUrl = apiUrl.toString().replace(/\/+$/, '');
   }
 
   const timezone = data.RECEIPT_TIMEZONE && isValidTimezone(data.RECEIPT_TIMEZONE)
@@ -107,7 +112,7 @@ export function parseBotEnv(source: Record<string, string | undefined> = process
     telegramBotToken: data.TELEGRAM_BOT_TOKEN,
     telegramBotUsername: data.TELEGRAM_BOT_USERNAME,
     telegramWebhookSecret: data.TELEGRAM_WEBHOOK_SECRET,
-    pulsaSyncApiUrl: apiUrl.toString().replace(/\/+$/, ''),
+    pulsaSyncApiUrl: normalizedApiUrl,
     pulsaSyncReceiptApiSecret: data.PULSASYNC_RECEIPT_API_SECRET,
     adminTelegramIds: parseAdminTelegramIds(data.ADMIN_TELEGRAM_IDS),
     receiptWatermark: data.RECEIPT_WATERMARK || 'Pulsa Sync',

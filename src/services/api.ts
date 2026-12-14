@@ -113,6 +113,14 @@ export class PulsaSyncApiClient {
     schema: z.ZodType<TResponse>,
     options: { timeoutMs?: number } = {}
   ): Promise<TResponse> {
+    if (!this.env.pulsaSyncApiUrl || !this.env.pulsaSyncReceiptApiSecret) {
+      throw new PulsaSyncApiError(
+        'SERVER_ERROR',
+        503,
+        'Integrasi ke server utama Pulsa Sync belum dikonfigurasi.'
+      );
+    }
+
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
     const url = `${this.env.pulsaSyncApiUrl}${normalizedPath}`;
     const effectiveTimeout = Math.min(options.timeoutMs ?? this.timeoutMs, DEFAULT_API_TIMEOUT_MS);
