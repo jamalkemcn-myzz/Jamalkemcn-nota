@@ -329,8 +329,16 @@ export function buildReceiptSvg(receipt: ReceiptItem, options: ReceiptImageOptio
   <rect x="${CARD_MARGIN}" y="${CARD_MARGIN}" width="${SVG_WIDTH - CARD_MARGIN * 2}" height="${innerHeight}" rx="8" fill="url(#watermarkPattern)" />
 
   <g transform="translate(${PAD_X}, 56)">
-    <rect x="0" y="0" width="44" height="44" rx="8" fill="#111111" />
-    <path d="M25 9L13 24H22L19 35L31 20H22L25 9Z" fill="#FFFFFF" />
+    <rect x="0" y="0" width="44" height="44" rx="10" fill="#111111" />
+    <rect x="1.5" y="1.5" width="41" height="41" rx="8.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1" />
+    <g fill="#FFFFFF">
+      <path d="M10.2 22.8 C9.8 14.5 15.2 9.4 22.2 9.4 L22.2 6.8 L28.2 11.2 L22.2 15.6 L22.2 13.1 C17.5 13.1 14.0 16.5 14.0 21.8 C14.0 23.6 14.7 25.0 15.9 26.0 C12.4 25.6 10.4 24.4 10.2 22.8 Z" />
+      <path d="M11.6 26.2 C13.2 29.6 16.8 31.2 20.6 29.5 C23.4 28.2 24.8 25.6 26.8 23.4 L28.0 24.6 L28.5 20.0 L24.0 20.6 L25.2 21.8 C23.1 23.9 21.7 26.2 19.3 27.1 C16.6 28.1 13.8 27.6 11.6 26.2 Z" />
+      <g transform="rotate(180 22 22)">
+        <path d="M10.2 22.8 C9.8 14.5 15.2 9.4 22.2 9.4 L22.2 6.8 L28.2 11.2 L22.2 15.6 L22.2 13.1 C17.5 13.1 14.0 16.5 14.0 21.8 C14.0 23.6 14.7 25.0 15.9 26.0 C12.4 25.6 10.4 24.4 10.2 22.8 Z" />
+        <path d="M11.6 26.2 C13.2 29.6 16.8 31.2 20.6 29.5 C23.4 28.2 24.8 25.6 26.8 23.4 L28.0 24.6 L28.5 20.0 L24.0 20.6 L25.2 21.8 C23.1 23.9 21.7 26.2 19.3 27.1 C16.6 28.1 13.8 27.6 11.6 26.2 Z" />
+      </g>
+    </g>
     <text x="58" y="19" font-family="Liberation Sans" font-size="20" font-weight="700" letter-spacing="1.5" fill="#111111">PULSA SYNC</text>
     <text x="58" y="39" font-family="Liberation Sans" font-size="13" font-weight="400" letter-spacing="0.8" fill="#52525B">BUKTI TRANSAKSI RESMI</text>
   </g>
