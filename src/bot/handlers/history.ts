@@ -1,5 +1,4 @@
 import { Bot } from 'grammy';
-import { escapeHtml } from '../../utils/escape-html.js';
 import { formatHistoryListHtml } from '../../utils/formatter.js';
 import { getDateInTimezone, getRelativeDateRange } from '../../utils/timezone.js';
 import { normalizeSearchKeyword, parseDateRangeInput } from '../../utils/validation.js';
@@ -34,11 +33,11 @@ function resolveCustomerDateRange(
   }
   if (rangeCode === '7') {
     const range = getRelativeDateRange(6, timeZone, now);
-    return { ...range, label: '7 Hari Terakhir' };
+    return { ...range, label: '7 Hari' };
   }
   if (rangeCode === '3') {
     const range = getRelativeDateRange(29, timeZone, now);
-    return { ...range, label: '30 Hari Terakhir' };
+    return { ...range, label: '30 Hari' };
   }
   return { label: 'Semua Tanggal' };
 }
@@ -57,7 +56,8 @@ export async function showCustomerFilterMenu(ctx: BotContext): Promise<void> {
   if (!allowedPrivate) return;
 
   const html =
-    '🔎 <b>FILTER & CARI NOTA TRANSAKSI</b>\n\n' +
+    '🔎 <b>FILTER &amp; CARI NOTA TRANSAKSI</b>\n' +
+    '━━━━━━━━━━━━━━━━━━\n' +
     'Pilih filter status, periode tanggal, atau cari berdasarkan nama produk, SKU, nomor tujuan, maupun ID transaksi Anda:';
 
   await safeReplyOrEdit(ctx, html, buildCustomerFilterMenuKeyboard());
@@ -92,10 +92,9 @@ export async function showCustomerHistory(
         }
       : resolveCustomerDateRange(rangeCode, timeZone);
 
-  const hasCustomFilter = Boolean(
-    (options.customDateFrom && options.customDateTo) || options.query
-  );
-  const isFiltered = statusCode !== 'A' || rangeCode !== '0' || hasCustomFilter;
+  const hasCustomDate = Boolean(options.customDateFrom && options.customDateTo);
+  const hasQuery = Boolean(options.query);
+  const isFiltered = statusCode !== 'A' || rangeCode !== '0' || hasCustomDate || hasQuery;
 
   try {
     const result = await ctx.services.historyService.getCustomerHistory({
@@ -112,32 +111,32 @@ export async function showCustomerHistory(
     if (result.items.length === 0 && !isFiltered) {
       await safeReplyOrEdit(
         ctx,
-        '📜 <b>RIWAYAT TRANSAKSI</b>\n\nBelum ada transaksi yang tertaut dengan akun Telegram Anda.',
+        '📜 <b>RIWAYAT TRANSAKSI</b>\n━━━━━━━━━━━━━━━━━━\nBelum ada transaksi yang tertaut dengan akun Telegram Anda.',
         buildCustomerMainMenuKeyboard()
       );
       return;
     }
 
-    const filterParts: string[] = [];
-    if (statusFilter) filterParts.push(`Status=${statusFilter}`);
-    if (rangeCode !== '0' || (options.customDateFrom && options.customDateTo)) {
-      filterParts.push(`Periode=${resolvedRange.label}`);
+    const statusLabel =
+      statusFilter === 'SUCCESS'
+        ? '✅ Sukses'
+        : statusFilter === 'PENDING'
+          ? '⏳ Pending'
+          : statusFilter === 'FAILED'
+            ? '❌ Gagal'
+            : 'Semua Status';
+
+    const filterParts: string[] = [resolvedRange.label, statusLabel];
+    if (options.query) {
+      filterParts.push(`Kata kunci: "${options.query}"`);
     }
-    if (options.query) filterParts.push(`Kata kunci="${options.query}"`);
 
-    const subtitle =
-      filterParts.length > 0
-        ? `Filter aktif: ${filterParts.join(' | ')}`
-        : 'Pilih ID transaksi di bawah untuk melihat nota lengkap:';
-
-    const html =
-      result.items.length === 0
-        ? `<b>📜 RIWAYAT TRANSAKSI</b>\n${escapeHtml(subtitle)}\n\nTidak ada transaksi yang cocok dengan filter tersebut.`
-        : formatHistoryListHtml(result.items, {
-            title: '📜 RIWAYAT TRANSAKSI',
-            subtitle,
-            startIndex: 1,
-          });
+    const subtitle = `Filter aktif: ${filterParts.join(' · ')}`;
+    const html = formatHistoryListHtml(result.items, {
+      title: '📜 RIWAYAT TRANSAKSI',
+      subtitle,
+      startIndex: 1,
+    });
 
     await safeReplyOrEdit(
       ctx,
@@ -145,7 +144,8 @@ export async function showCustomerHistory(
       buildCustomerHistoryKeyboard(result.items, result.pagination, {
         statusCode,
         rangeCode,
-        hasCustomFilter,
+        hasCustomDate,
+        hasQuery,
       })
     );
   } catch (error) {
@@ -162,7 +162,11 @@ export async function promptCustomerKeywordSearch(ctx: BotContext): Promise<void
   if (!allowedPrivate) return;
 
   await ctx.reply(
-    `${CUSTOMER_MODE_TAGS.KEYWORD_FILTER}\nBalas pesan ini dengan kata kunci pencarian nota milik Anda (nama produk, SKU, nomor tujuan, atau ID transaksi).\nContoh: <code>081234567890</code> atau <code>Telkomsel</code>`,
+    '🔎 <b>CARI PRODUK / TUJUAN</b>\n' +
+      '━━━━━━━━━━━━━━━━━━\n' +
+      'Balas pesan ini dengan kata kunci (nama produk, SKU, nomor tujuan, atau ID transaksi).\n' +
+      'Contoh: <code>081234567890</code> atau <code>Telkomsel</code>\n\n' +
+      `<code>${CUSTOMER_MODE_TAGS.KEYWORD_FILTER}</code>`,
     {
       parse_mode: 'HTML',
       reply_markup: {
@@ -229,7 +233,11 @@ export function registerHistoryHandlers(bot: Bot<BotContext>): void {
     if (!allowedPrivate) return;
     await ctx.answerCallbackQuery();
     await ctx.reply(
-      `${CUSTOMER_MODE_TAGS.DATE_FILTER}\nBalas pesan ini dengan tanggal atau rentang tanggal (WIB) format <code>YYYY-MM-DD..YYYY-MM-DD</code> atau <code>YYYY-MM-DD</code>.\nContoh: <code>2026-12-01..2026-12-13</code>`,
+      '📅 <b>FILTER TANGGAL CUSTOM</b>\n' +
+        '━━━━━━━━━━━━━━━━━━\n' +
+        'Balas pesan ini dengan tanggal atau rentang tanggal (WIB) format <code>YYYY-MM-DD..YYYY-MM-DD</code> atau <code>YYYY-MM-DD</code>.\n' +
+        'Contoh: <code>2026-12-01..2026-12-13</code>\n\n' +
+        `<code>${CUSTOMER_MODE_TAGS.DATE_FILTER}</code>`,
       {
         parse_mode: 'HTML',
         reply_markup: {

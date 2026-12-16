@@ -2,7 +2,10 @@ import { Bot } from 'grammy';
 import { formatReceiptHtml } from '../../utils/formatter.js';
 import { normalizeTransactionId } from '../../utils/validation.js';
 import { BotContext } from '../context.js';
-import { buildReceiptActionsKeyboard } from '../keyboards.js';
+import {
+  buildCustomerMainMenuKeyboard,
+  buildReceiptActionsKeyboard,
+} from '../keyboards.js';
 import {
   ensurePrivateChat,
   getSafeUserErrorMessage,
@@ -43,7 +46,11 @@ export async function showCustomerReceipt(
       buildReceiptActionsKeyboard(receipt.transactionId, { isAdmin: false })
     );
   } catch (error) {
-    await safeReplyOrEdit(ctx, getSafeUserErrorMessage(error));
+    await safeReplyOrEdit(
+      ctx,
+      getSafeUserErrorMessage(error),
+      buildCustomerMainMenuKeyboard()
+    );
   }
 }
 

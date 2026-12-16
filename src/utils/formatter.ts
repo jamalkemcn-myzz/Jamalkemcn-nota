@@ -14,15 +14,18 @@ export function formatRupiah(amount: number): string {
 }
 
 export function formatStatusBadge(status: ReceiptStatusGroup, rawStatus?: string): string {
+  const upperRaw = rawStatus?.toUpperCase();
+  if (upperRaw === 'REFUNDED') return '↩️ REFUNDED';
+  if (upperRaw === 'CANCELLED') return '🚫 CANCELLED';
   if (status === 'SUCCESS') return '✅ SUCCESS';
   if (status === 'FAILED') {
-    if (rawStatus && rawStatus !== 'FAILED') {
-      return `❌ ${rawStatus}`;
+    if (upperRaw && upperRaw !== 'FAILED') {
+      return `❌ ${upperRaw}`;
     }
     return '❌ FAILED';
   }
-  if (rawStatus && rawStatus !== 'PENDING_PAYMENT') {
-    return `⏳ ${rawStatus}`;
+  if (upperRaw && upperRaw !== 'PENDING_PAYMENT' && upperRaw !== 'PENDING') {
+    return `⏳ ${upperRaw}`;
   }
   return '⏳ PENDING';
 }
@@ -134,24 +137,31 @@ export function formatHistoryListHtml(
   options: { title: string; subtitle: string; startIndex: number }
 ): string {
   if (items.length === 0) {
-    return `<b>${escapeHtml(options.title)}</b>\n\nBelum ada transaksi yang cocok dengan kriteria saat ini.`;
+    return (
+      `<b>${escapeHtml(options.title)}</b>\n` +
+      `${escapeHtml(options.subtitle)}\n` +
+      '━━━━━━━━━━━━━━━━━━\n' +
+      'Tidak ada transaksi yang cocok dengan filter saat ini.'
+    );
   }
 
   const lines: string[] = [
     `<b>${escapeHtml(options.title)}</b>`,
-    escapeHtml(options.subtitle),
     '',
+    escapeHtml(options.subtitle),
+    '━━━━━━━━━━━━━━━━━━',
   ];
 
-  items.forEach((item, idx) => {
+  const entries = items.map((item, idx) => {
     const num = options.startIndex + idx;
-    lines.push(
+    return (
       `${num}. <code>${escapeHtml(item.transactionId)}</code>\n` +
-        `   ${escapeHtml(item.productName)}\n` +
-        `   ${escapeHtml(formatRupiah(item.totalAmount))}   ${escapeHtml(formatStatusBadge(item.status, item.rawStatus))}`
+      `   ${escapeHtml(item.productName)}\n` +
+      `   ${escapeHtml(formatRupiah(item.totalAmount))} · ${escapeHtml(formatStatusBadge(item.status, item.rawStatus))}`
     );
   });
 
+  lines.push(entries.join('\n\n'));
   return lines.join('\n');
 }
 

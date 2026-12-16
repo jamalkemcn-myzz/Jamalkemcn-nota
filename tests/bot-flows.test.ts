@@ -4,12 +4,17 @@ import type { Update } from 'grammy/types';
 import { createBot } from '../src/bot/instance.js';
 import { ADMIN_MODE_TAGS } from '../src/bot/handlers/admin.js';
 import { CUSTOMER_MODE_TAGS } from '../src/bot/handlers/history.js';
+import {
+  buildCustomerHistoryKeyboard,
+  buildCustomerMainMenuKeyboard,
+} from '../src/bot/keyboards.js';
 import { BotEnv } from '../src/config/env.js';
 import { HistoryService } from '../src/services/history.js';
 import { ReceiptBackendAdapter } from '../src/services/pulsa-sync-adapter.js';
 import { ReceiptService } from '../src/services/receipt.js';
 import { StatisticsService } from '../src/services/statistics.js';
 import { AdminLookupQuery, ReceiptItem } from '../src/types/receipt.js';
+import { formatHistoryListHtml, formatStatusBadge } from '../src/utils/formatter.js';
 
 const testEnv: BotEnv = {
   telegramBotToken: '123456:TESTTOKEN',
@@ -317,7 +322,7 @@ test('Customer /filter, /cari, callback filters, and reply prompts strictly enfo
     },
   });
   const filterMenuMsg = apiCalls.find((c) => c.method === 'sendMessage');
-  assert.ok(String(filterMenuMsg?.payload.text).includes('FILTER & CARI NOTA TRANSAKSI'));
+  assert.ok(String(filterMenuMsg?.payload.text).includes('FILTER &amp; CARI NOTA TRANSAKSI'));
 
   // /cari Telkomsel queries customer history using ctx.from.id
   apiCalls.length = 0;
@@ -445,4 +450,47 @@ test('Customer /filter, /cari, callback filters, and reply prompts strictly enfo
   assert.equal(adapterCalls.length, 0);
   const groupFilterMsg = apiCalls.find((c) => c.method === 'sendMessage');
   assert.ok(JSON.stringify(groupFilterMsg?.payload.reply_markup).includes('?start=filter'));
+});
+
+test('UI consistency: status badges, history format, and customer keyboards follow design standards', () => {
+  assert.equal(formatStatusBadge('SUCCESS', 'SUCCESS'), '✅ SUCCESS');
+  assert.equal(formatStatusBadge('PENDING', 'PENDING_PAYMENT'), '⏳ PENDING');
+  assert.equal(formatStatusBadge('FAILED', 'FAILED'), '❌ FAILED');
+  assert.equal(formatStatusBadge('FAILED', 'REFUNDED'), '↩️ REFUNDED');
+  assert.equal(formatStatusBadge('FAILED', 'CANCELLED'), '🚫 CANCELLED');
+
+  const formattedList = formatHistoryListHtml([sampleReceipt], {
+    title: '📜 RIWAYAT TRANSAKSI',
+    subtitle: 'Filter aktif: Hari Ini · Semua Status',
+    startIndex: 1,
+  });
+  assert.ok(formattedList.includes('Filter aktif: Hari Ini · Semua Status'));
+  assert.ok(formattedList.includes('Rp11.500 · ✅ SUCCESS'));
+
+  const mainKbJson = JSON.stringify(buildCustomerMainMenuKeyboard());
+  for (const label of [
+    '🧾 Cek Nota Transaksi',
+    '📜 Riwayat Transaksi',
+    '🔎 Filter & Cari Nota',
+    'ℹ️ Bantuan',
+  ]) {
+    assert.ok(mainKbJson.includes(label), `Missing main menu label: ${label}`);
+  }
+
+  const historyKbJson = JSON.stringify(
+    buildCustomerHistoryKeyboard(
+      [sampleReceipt],
+      { cursor: null, nextCursor: 'next-1', prevCursor: null, hasMore: true, limit: 5 },
+      { statusCode: 'S', rangeCode: '1', hasCustomDate: false, hasQuery: false }
+    )
+  );
+  assert.equal(historyKbJson.includes('Semua Tgl'), false);
+  assert.ok(historyKbJson.includes('Semua Tanggal'));
+  assert.ok(historyKbJson.includes('• ✅ Sukses'));
+  assert.ok(historyKbJson.includes('• Hari Ini'));
+  assert.ok(historyKbJson.includes('🔎 Cari Produk/Tujuan'));
+  assert.ok(historyKbJson.includes('🔄 Reset Filter'));
+  assert.ok(historyKbJson.includes('Berikutnya ▶️'));
+  assert.equal(historyKbJson.includes('◀️ Sebelumnya'), false);
+  assert.ok(historyKbJson.includes('🏠 Menu Utama'));
 });
