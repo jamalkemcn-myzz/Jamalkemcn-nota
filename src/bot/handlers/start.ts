@@ -8,24 +8,24 @@ import { showCustomerHistory } from './history.js';
 import { showCustomerReceipt } from './receipt.js';
 
 const WELCOME_HTML =
-  '🧾 <b>BOT NOTA PULSA SYNC</b>\n' +
-  '━━━━━━━━━━━━━━━━━━\n' +
-  'Layanan pengecekan riwayat transaksi dan cetak ulang bukti transaksi resmi Pulsa Sync.\n\n' +
+  '🧾 <b>BOT NOTA PULSA SYNC</b>\n\n' +
+  'Selamat datang di layanan nota transaksi Pulsa Sync.\n' +
+  'Melalui bot ini, Anda dapat melihat riwayat transaksi, mengecek nota, dan mencetak ulang bukti transaksi dalam format teks maupun gambar.\n\n' +
   'Silakan pilih menu di bawah ini:';
 
 const HELP_HTML =
   'ℹ️ <b>BANTUAN BOT NOTA PULSA SYNC</b>\n' +
   '━━━━━━━━━━━━━━━━━━\n' +
-  '<b>Perintah Pelanggan</b>\n' +
-  '• /start — Buka menu utama\n' +
-  '• /cek <code>TRX-20261213-ABCD1234</code> — Cek detail nota transaksi\n' +
-  '• /riwayat — Lihat riwayat transaksi Anda\n' +
-  '• /filter — Buka filter status, tanggal &amp; pencarian nota\n' +
-  '• /cari <code>kata kunci</code> — Cari produk, SKU, nomor tujuan, atau ID\n' +
-  '• /help — Tampilkan panduan ini\n\n' +
-  '<b>Privasi &amp; Keamanan</b>\n' +
+  '<b>Perintah Pelanggan:</b>\n' +
+  '• /start — Membuka menu utama bot\n' +
+  '• /cek <code>TRX-...</code> — Cek nota berdasarkan ID transaksi\n' +
+  '• /riwayat — Melihat riwayat & filter transaksi Anda\n' +
+  '• /filter — Membuka filter status, tanggal & pencarian nota\n' +
+  '• /cari <code>kata kunci</code> — Cari nota via produk/SKU/tujuan\n' +
+  '• /help — Menampilkan panduan ini\n\n' +
+  '<b>Catatan Keamanan & Privasi:</b>\n' +
   '• Anda hanya dapat melihat transaksi milik akun Telegram Anda sendiri.\n' +
-  '• Transaksi via WhatsApp tampil di sini jika akun sudah tertaut di Pulsa Sync.\n' +
+  '• Jika transaksi dilakukan via WhatsApp, pastikan akun Anda sudah ditautkan di Pulsa Sync agar muncul di sini.\n' +
   '• Nota tidak pernah dikirim ke grup publik dan selalu dibuka melalui DM pribadi.';
 
 export async function showCustomerMainMenu(ctx: BotContext): Promise<void> {

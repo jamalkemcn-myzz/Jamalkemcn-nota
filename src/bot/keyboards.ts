@@ -22,15 +22,6 @@ export function codeToStatusFilter(code: string): ReceiptStatusGroup | undefined
 export type CustomerStatusFilterCode = 'A' | 'S' | 'P' | 'F';
 export type CustomerDateRangeCode = '0' | '1' | '7' | '3';
 
-function getItemStatusIcon(item: ReceiptItem): string {
-  const upperRaw = item.rawStatus?.toUpperCase();
-  if (upperRaw === 'REFUNDED') return '↩️';
-  if (upperRaw === 'CANCELLED') return '🚫';
-  if (item.status === 'SUCCESS') return '✅';
-  if (item.status === 'FAILED') return '❌';
-  return '⏳';
-}
-
 export function buildCustomerMainMenuKeyboard(): InlineKeyboard {
   return new InlineKeyboard()
     .text('🧾 Cek Nota Transaksi', 'm:lookup')
@@ -43,22 +34,19 @@ export function buildCustomerMainMenuKeyboard(): InlineKeyboard {
 
 export function buildCustomerFilterMenuKeyboard(): InlineKeyboard {
   return new InlineKeyboard()
-    .text('• Semua', 'h:f:A:0')
     .text('✅ Sukses', 'h:f:S:0')
-    .row()
     .text('⏳ Pending', 'h:f:P:0')
     .text('❌ Gagal', 'h:f:F:0')
     .row()
-    .text('Semua Tanggal', 'h:f:A:0')
     .text('Hari Ini', 'h:f:A:1')
-    .row()
     .text('7 Hari', 'h:f:A:7')
     .text('30 Hari', 'h:f:A:3')
-    .text('📅 Custom', 'h:f:custom')
     .row()
-    .text('🔎 Cari Produk/Tujuan', 'h:s:kw')
+    .text('📅 Rentang Tanggal Custom', 'h:f:custom')
     .row()
-    .text('📜 Riwayat Transaksi', 'h:p:')
+    .text('🔎 Cari Produk / Tujuan / ID', 'h:s:kw')
+    .row()
+    .text('📜 Semua Riwayat', 'h:p:')
     .text('🏠 Menu Utama', 'm:home');
 }
 
@@ -79,7 +67,7 @@ export function buildReceiptActionsKeyboard(
     .text('🖼️ Buat Nota Gambar', safeCallbackData(`r:i:${transactionId}`, 'm:home'))
     .text('🔄 Refresh Status', safeCallbackData(`r:f:${transactionId}`, 'm:home'))
     .row()
-    .text('📜 Riwayat Transaksi', 'h:p:')
+    .text('📜 Riwayat Saya', 'h:p:')
     .text('🏠 Menu Utama', 'm:home');
 }
 
@@ -89,52 +77,45 @@ export function buildCustomerHistoryKeyboard(
   filterState: {
     statusCode?: CustomerStatusFilterCode;
     rangeCode?: CustomerDateRangeCode;
-    hasCustomDate?: boolean;
-    hasQuery?: boolean;
     hasCustomFilter?: boolean;
   } = {}
 ): InlineKeyboard {
   const kb = new InlineKeyboard();
   const statusCode: CustomerStatusFilterCode = filterState.statusCode ?? 'A';
   const rangeCode: CustomerDateRangeCode = filterState.rangeCode ?? '0';
-  const hasCustomDate = Boolean(filterState.hasCustomDate);
-  const hasCustomFilter = Boolean(filterState.hasCustomFilter || hasCustomDate || filterState.hasQuery);
-  const isFiltered = statusCode !== 'A' || rangeCode !== '0' || hasCustomFilter;
+  const isFiltered =
+    statusCode !== 'A' || rangeCode !== '0' || Boolean(filterState.hasCustomFilter);
 
   for (const item of items) {
+    const shortStatus = item.status === 'SUCCESS' ? '✅' : item.status === 'FAILED' ? '❌' : '⏳';
     kb.text(
-      `${getItemStatusIcon(item)} ${item.transactionId}`,
+      `${shortStatus} ${item.transactionId}`,
       safeCallbackData(`r:v:${item.transactionId}`, 'm:home')
     ).row();
   }
 
-  // Filter status (2x2 for mobile readability)
+  // Filter status row (compact 4-button row)
   kb.text(statusCode === 'A' ? '• Semua' : 'Semua', `h:f:A:${rangeCode}`)
-    .text(statusCode === 'S' ? '• ✅ Sukses' : '✅ Sukses', `h:f:S:${rangeCode}`)
-    .row()
-    .text(statusCode === 'P' ? '• ⏳ Pending' : '⏳ Pending', `h:f:P:${rangeCode}`)
-    .text(statusCode === 'F' ? '• ❌ Gagal' : '❌ Gagal', `h:f:F:${rangeCode}`)
+    .text(statusCode === 'S' ? '• ✅' : '✅ Sukses', `h:f:S:${rangeCode}`)
+    .text(statusCode === 'P' ? '• ⏳' : '⏳ Pending', `h:f:P:${rangeCode}`)
+    .text(statusCode === 'F' ? '• ❌' : '❌ Gagal', `h:f:F:${rangeCode}`)
     .row();
 
-  // Filter periode (2x2 without abbreviations)
-  kb.text(
-    rangeCode === '0' && !hasCustomDate ? '• Semua Tanggal' : 'Semua Tanggal',
-    `h:f:${statusCode}:0`
-  )
+  // Filter date range row (compact 4-button row)
+  kb.text(rangeCode === '0' && !filterState.hasCustomFilter ? '• Semua Tgl' : 'Semua Tgl', `h:f:${statusCode}:0`)
     .text(rangeCode === '1' ? '• Hari Ini' : 'Hari Ini', `h:f:${statusCode}:1`)
-    .row()
     .text(rangeCode === '7' ? '• 7 Hari' : '7 Hari', `h:f:${statusCode}:7`)
-    .text(hasCustomDate ? '• 📅 Custom' : '📅 Custom', 'h:f:custom')
+    .text('📅 Custom', 'h:f:custom')
     .row();
 
-  // Search & Reset
+  // Search keyword & reset row
   kb.text('🔎 Cari Produk/Tujuan', 'h:s:kw');
   if (isFiltered) {
     kb.text('🔄 Reset Filter', 'h:p:');
   }
   kb.row();
 
-  // Pagination (shown only when previous/next pages exist)
+  // Pagination row
   const hasPrev = Boolean(pagination.cursor) || Boolean(pagination.prevCursor);
   const nextPrefix = isFiltered ? `h:fn:${statusCode}:${rangeCode}:` : 'h:n:';
   const resetCb = isFiltered ? `h:f:${statusCode}:${rangeCode}` : 'h:p:';
@@ -164,7 +145,8 @@ export function buildAdminMainMenuKeyboard(): InlineKeyboard {
     .text('📈 Statistik Bot', 'a:botstats')
     .row()
     .text('🔎 Cari Transaksi', 'a:search')
-    .text('📜 Semua Riwayat', 'a:hist')
+    .row()
+    .text('📜 Semua Riwayat Transaksi', 'a:hist')
     .row()
     .text('🏠 Menu Utama', 'm:home');
 }
@@ -177,14 +159,15 @@ export function buildAdminSearchMenuKeyboard(): InlineKeyboard {
     .row()
     .text('💬 Berdasarkan Telegram ID', 'a:s:tg')
     .row()
-    .text('🛡️ Panel Admin', 'a:home');
+    .text('⬅️ Kembali ke Admin Panel', 'a:home');
 }
 
 export function buildAdminSearchResultsKeyboard(items: ReceiptItem[]): InlineKeyboard {
   const kb = new InlineKeyboard();
   for (const item of items.slice(0, 10)) {
+    const shortStatus = item.status === 'SUCCESS' ? '✅' : item.status === 'FAILED' ? '❌' : '⏳';
     kb.text(
-      `${getItemStatusIcon(item)} ${item.transactionId}`,
+      `${shortStatus} ${item.transactionId}`,
       safeCallbackData(`a:r:v:${item.transactionId}`, 'a:home')
     ).row();
   }
@@ -196,43 +179,33 @@ export function buildAdminHistoryKeyboard(
   items: ReceiptItem[],
   pagination: CursorPagination,
   statusCode: AdminStatusFilterCode,
-  rangeCode: AdminDateRangeCode,
-  hasCustomDate = false
+  rangeCode: AdminDateRangeCode
 ): InlineKeyboard {
   const kb = new InlineKeyboard();
-  const isFiltered = statusCode !== 'A' || rangeCode !== '0' || hasCustomDate;
 
   for (const item of items) {
+    const shortStatus = item.status === 'SUCCESS' ? '✅' : item.status === 'FAILED' ? '❌' : '⏳';
     kb.text(
-      `${getItemStatusIcon(item)} ${item.transactionId}`,
+      `${shortStatus} ${item.transactionId}`,
       safeCallbackData(`a:r:v:${item.transactionId}`, 'a:home')
     ).row();
   }
 
-  // Filter status (2x2)
+  // Filter status row
   kb.text(statusCode === 'A' ? '• Semua' : 'Semua', `a:hf:A:${rangeCode}`)
-    .text(statusCode === 'S' ? '• ✅ Sukses' : '✅ Sukses', `a:hf:S:${rangeCode}`)
-    .row()
-    .text(statusCode === 'P' ? '• ⏳ Pending' : '⏳ Pending', `a:hf:P:${rangeCode}`)
-    .text(statusCode === 'F' ? '• ❌ Gagal' : '❌ Gagal', `a:hf:F:${rangeCode}`)
+    .text(statusCode === 'S' ? '• ✅' : '✅ Sukses', `a:hf:S:${rangeCode}`)
+    .text(statusCode === 'P' ? '• ⏳' : '⏳ Pending', `a:hf:P:${rangeCode}`)
+    .text(statusCode === 'F' ? '• ❌' : '❌ Gagal', `a:hf:F:${rangeCode}`)
     .row();
 
-  // Filter periode (2x2 without abbreviations)
-  kb.text(
-    rangeCode === '0' && !hasCustomDate ? '• Semua Tanggal' : 'Semua Tanggal',
-    `a:hf:${statusCode}:0`
-  )
+  // Filter date range row
+  kb.text(rangeCode === '0' ? '• Semua Tgl' : 'Semua Tgl', `a:hf:${statusCode}:0`)
     .text(rangeCode === '1' ? '• Hari Ini' : 'Hari Ini', `a:hf:${statusCode}:1`)
-    .row()
     .text(rangeCode === '7' ? '• 7 Hari' : '7 Hari', `a:hf:${statusCode}:7`)
-    .text(hasCustomDate ? '• 📅 Custom' : '📅 Custom', 'a:hf:custom')
+    .text('📅 Custom', 'a:hf:custom')
     .row();
 
-  if (isFiltered) {
-    kb.text('🔄 Reset Filter', 'a:hist').row();
-  }
-
-  // Pagination
+  // Pagination row
   const hasPrev = Boolean(pagination.cursor) || Boolean(pagination.prevCursor);
   const nextCb =
     pagination.hasMore && pagination.nextCursor
@@ -252,6 +225,6 @@ export function buildAdminHistoryKeyboard(
     kb.text('Berikutnya ▶️', nextCb).row();
   }
 
-  kb.text('🔎 Cari Transaksi', 'a:search').text('🛡️ Panel Admin', 'a:home');
+  kb.text('🔎 Cari User/TG', 'a:search').text('🛡️ Panel Admin', 'a:home');
   return kb;
 }

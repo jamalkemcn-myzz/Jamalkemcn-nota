@@ -452,7 +452,7 @@ test('Customer /filter, /cari, callback filters, and reply prompts strictly enfo
   assert.ok(JSON.stringify(groupFilterMsg?.payload.reply_markup).includes('?start=filter'));
 });
 
-test('UI consistency: status badges, history format, and customer keyboards follow design standards', () => {
+test('UI consistency: status badges, compact history format, and compact small-button keyboards work together', () => {
   assert.equal(formatStatusBadge('SUCCESS', 'SUCCESS'), '✅ SUCCESS');
   assert.equal(formatStatusBadge('PENDING', 'PENDING_PAYMENT'), '⏳ PENDING');
   assert.equal(formatStatusBadge('FAILED', 'FAILED'), '❌ FAILED');
@@ -461,11 +461,11 @@ test('UI consistency: status badges, history format, and customer keyboards foll
 
   const formattedList = formatHistoryListHtml([sampleReceipt], {
     title: '📜 RIWAYAT TRANSAKSI',
-    subtitle: 'Filter aktif: Hari Ini · Semua Status',
+    subtitle: 'Filter aktif: Status=SUCCESS',
     startIndex: 1,
   });
-  assert.ok(formattedList.includes('Filter aktif: Hari Ini · Semua Status'));
-  assert.ok(formattedList.includes('Rp11.500 · ✅ SUCCESS'));
+  assert.ok(formattedList.includes('Filter aktif: Status=SUCCESS'));
+  assert.ok(formattedList.includes('Rp11.500   ✅ SUCCESS'));
 
   const mainKbJson = JSON.stringify(buildCustomerMainMenuKeyboard());
   for (const label of [
@@ -481,12 +481,11 @@ test('UI consistency: status badges, history format, and customer keyboards foll
     buildCustomerHistoryKeyboard(
       [sampleReceipt],
       { cursor: null, nextCursor: 'next-1', prevCursor: null, hasMore: true, limit: 5 },
-      { statusCode: 'S', rangeCode: '1', hasCustomDate: false, hasQuery: false }
+      { statusCode: 'S', rangeCode: '1', hasCustomFilter: false }
     )
   );
-  assert.equal(historyKbJson.includes('Semua Tgl'), false);
-  assert.ok(historyKbJson.includes('Semua Tanggal'));
-  assert.ok(historyKbJson.includes('• ✅ Sukses'));
+  assert.ok(historyKbJson.includes('Semua Tgl'));
+  assert.ok(historyKbJson.includes('• ✅'));
   assert.ok(historyKbJson.includes('• Hari Ini'));
   assert.ok(historyKbJson.includes('🔎 Cari Produk/Tujuan'));
   assert.ok(historyKbJson.includes('🔄 Reset Filter'));

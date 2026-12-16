@@ -48,11 +48,11 @@ function resolveDateRange(
   }
   if (rangeCode === '7') {
     const range = getRelativeDateRange(6, timeZone, now);
-    return { ...range, label: '7 Hari' };
+    return { ...range, label: '7 Hari Terakhir' };
   }
   if (rangeCode === '30') {
     const range = getRelativeDateRange(29, timeZone, now);
-    return { ...range, label: '30 Hari' };
+    return { ...range, label: '30 Hari Terakhir' };
   }
   return { label: 'Semua Tanggal' };
 }
@@ -63,7 +63,6 @@ export async function showAdminMainMenu(ctx: BotContext): Promise<void> {
 
   const html =
     '🛡️ <b>ADMIN PANEL — PULSA SYNC</b>\n' +
-    '━━━━━━━━━━━━━━━━━━\n' +
     '<i>Mode READ-ONLY aktif. Admin hanya dapat melihat data, statistik, dan mencetak ulang nota.</i>\n\n' +
     'Pilih menu pengelolaan di bawah ini:';
 
@@ -103,19 +102,10 @@ async function showAdminHistory(
       dateTo: resolvedRange.dateTo,
     });
 
-    const statusLabel =
-      statusFilter === 'SUCCESS'
-        ? '✅ Sukses'
-        : statusFilter === 'PENDING'
-          ? '⏳ Pending'
-          : statusFilter === 'FAILED'
-            ? '❌ Gagal'
-            : 'Semua Status';
-
-    const hasCustomDate = Boolean(options.customDateFrom && options.customDateTo);
+    const statusLabel = statusFilter ?? 'SEMUA';
     const html = formatHistoryListHtml(result.items, {
       title: '📜 SEMUA RIWAYAT TRANSAKSI (ADMIN)',
-      subtitle: `Filter aktif: ${resolvedRange.label} · ${statusLabel}`,
+      subtitle: `Filter: Status=${statusLabel} | Periode=${resolvedRange.label}`,
       startIndex: 1,
     });
 
@@ -126,8 +116,7 @@ async function showAdminHistory(
         result.items,
         result.pagination,
         options.statusCode,
-        options.rangeCode,
-        hasCustomDate
+        options.rangeCode
       )
     );
   } catch (error) {
@@ -274,7 +263,7 @@ export function registerAdminHandlers(bot: Bot<BotContext>): void {
     await ctx.answerCallbackQuery();
     await safeReplyOrEdit(
       ctx,
-      '🔎 <b>CARI TRANSAKSI (ADMIN)</b>\n━━━━━━━━━━━━━━━━━━\nPilih jenis identitas pencarian:',
+      '🔎 <b>CARI TRANSAKSI (ADMIN)</b>\n\nPilih jenis identitas pencarian:',
       buildAdminSearchMenuKeyboard()
     );
   });
@@ -284,11 +273,7 @@ export function registerAdminHandlers(bot: Bot<BotContext>): void {
     if (!ok) return;
     await ctx.answerCallbackQuery();
     await ctx.reply(
-      '🧾 <b>CARI BERDASARKAN ID TRANSAKSI</b>\n' +
-        '━━━━━━━━━━━━━━━━━━\n' +
-        'Balas pesan ini dengan <b>ID Transaksi</b>.\n' +
-        'Contoh: <code>TRX-20261213-ABCD1234</code>\n\n' +
-        `<code>${ADMIN_MODE_TAGS.SEARCH_TRX}</code>`,
+      `${ADMIN_MODE_TAGS.SEARCH_TRX}\nBalas pesan ini dengan <b>ID Transaksi</b>.\nContoh: <code>TRX-20261213-ABCD1234</code>`,
       {
         parse_mode: 'HTML',
         reply_markup: { force_reply: true, input_field_placeholder: 'TRX-20261213-ABCD1234' },
@@ -301,11 +286,7 @@ export function registerAdminHandlers(bot: Bot<BotContext>): void {
     if (!ok) return;
     await ctx.answerCallbackQuery();
     await ctx.reply(
-      '👤 <b>CARI BERDASARKAN ID USER PULSA SYNC</b>\n' +
-        '━━━━━━━━━━━━━━━━━━\n' +
-        'Balas pesan ini dengan <b>ID User Pulsa Sync</b> (customer_id).\n' +
-        'Contoh: <code>1024</code>\n\n' +
-        `<code>${ADMIN_MODE_TAGS.SEARCH_UID}</code>`,
+      `${ADMIN_MODE_TAGS.SEARCH_UID}\nBalas pesan ini dengan <b>ID User Pulsa Sync</b> (customer_id).\nContoh: <code>1024</code>`,
       {
         parse_mode: 'HTML',
         reply_markup: { force_reply: true, input_field_placeholder: 'ID User Pulsa Sync' },
@@ -318,11 +299,7 @@ export function registerAdminHandlers(bot: Bot<BotContext>): void {
     if (!ok) return;
     await ctx.answerCallbackQuery();
     await ctx.reply(
-      '💬 <b>CARI BERDASARKAN TELEGRAM ID</b>\n' +
-        '━━━━━━━━━━━━━━━━━━\n' +
-        'Balas pesan ini dengan <b>Telegram ID</b> pelanggan.\n' +
-        'Contoh: <code>123456789</code>\n\n' +
-        `<code>${ADMIN_MODE_TAGS.SEARCH_TG}</code>`,
+      `${ADMIN_MODE_TAGS.SEARCH_TG}\nBalas pesan ini dengan <b>Telegram ID</b> pelanggan.\nContoh: <code>123456789</code>`,
       {
         parse_mode: 'HTML',
         reply_markup: { force_reply: true, input_field_placeholder: '123456789' },
@@ -342,11 +319,7 @@ export function registerAdminHandlers(bot: Bot<BotContext>): void {
     if (!ok) return;
     await ctx.answerCallbackQuery();
     await ctx.reply(
-      '📅 <b>FILTER TANGGAL CUSTOM (ADMIN)</b>\n' +
-        '━━━━━━━━━━━━━━━━━━\n' +
-        'Balas pesan ini dengan tanggal atau rentang tanggal (WIB) format <code>YYYY-MM-DD..YYYY-MM-DD</code> atau <code>YYYY-MM-DD</code>.\n' +
-        'Contoh: <code>2026-12-01..2026-12-13</code>\n\n' +
-        `<code>${ADMIN_MODE_TAGS.DATE_FILTER}</code>`,
+      `${ADMIN_MODE_TAGS.DATE_FILTER}\nBalas pesan ini dengan rentang tanggal (WIB) format <code>YYYY-MM-DD..YYYY-MM-DD</code> atau satu tanggal <code>YYYY-MM-DD</code>.\nContoh: <code>2026-12-01..2026-12-13</code>`,
       {
         parse_mode: 'HTML',
         reply_markup: {

@@ -39,7 +39,7 @@ export function registerImageHandlers(bot: Bot<BotContext>): void {
       await ctx.replyWithPhoto(
         new InputFile(pngBuffer, `nota-${receipt.transactionId}.png`),
         {
-          caption: `🧾 Nota Transaksi · ${receipt.transactionId}`,
+          caption: `🧾 Nota Transaksi ${receipt.transactionId}`,
           reply_markup: buildReceiptActionsKeyboard(receipt.transactionId, { isAdmin: false }),
         }
       );
@@ -94,7 +94,7 @@ export function registerImageHandlers(bot: Bot<BotContext>): void {
       await ctx.replyWithPhoto(
         new InputFile(pngBuffer, `nota-${receipt.transactionId}.png`),
         {
-          caption: `🛡️ Nota Transaksi (Admin) · ${receipt.transactionId}`,
+          caption: `🛡️ Nota Transaksi (Admin) — ${receipt.transactionId}`,
           reply_markup: buildReceiptActionsKeyboard(receipt.transactionId, { isAdmin: true }),
         }
       );

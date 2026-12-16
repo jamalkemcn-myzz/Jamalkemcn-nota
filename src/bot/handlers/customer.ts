@@ -6,10 +6,7 @@ import { ensurePrivateChat } from '../middleware.js';
 import { showCustomerReceipt } from './receipt.js';
 
 export const CUSTOMER_LOOKUP_PROMPT =
-  '🧾 <b>CEK NOTA TRANSAKSI</b>\n' +
-  '━━━━━━━━━━━━━━━━━━\n' +
-  'Silakan kirim ID transaksi yang ingin Anda periksa.\n' +
-  'Contoh: <code>TRX-20261213-ABCD1234</code>';
+  'Silakan kirim ID transaksi yang ingin Anda periksa.\nContoh: <code>TRX-20261213-ABCD1234</code>';
 
 export async function promptCustomerLookup(ctx: BotContext): Promise<void> {
   const allowedPrivate = await ensurePrivateChat(ctx, 'menu');
@@ -71,7 +68,7 @@ export async function handleCustomerTextFallback(ctx: BotContext, text: string):
   }
 
   await ctx.reply(
-    'ID transaksi tidak dikenali. Kirim ID transaksi (contoh: <code>TRX-20261213-ABCD1234</code>) atau pilih menu di bawah ini:',
+    'Silakan kirim ID transaksi (contoh: <code>TRX-20261213-ABCD1234</code>) atau pilih menu di bawah ini.',
     { parse_mode: 'HTML', reply_markup: buildCustomerMainMenuKeyboard() }
   );
 }
