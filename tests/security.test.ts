@@ -6,7 +6,12 @@ import { verifyTelegramWebhookSecret, isValidTelegramUpdate } from '../src/bot/w
 import { parseBotEnv } from '../src/config/env.js';
 import { escapeHtml, escapeXml } from '../src/utils/escape-html.js';
 import { redactForLog } from '../src/utils/redaction.js';
-import { safeCallbackData, normalizeTransactionId, parseDateRangeInput } from '../src/utils/validation.js';
+import {
+  safeCallbackData,
+  normalizeTransactionId,
+  normalizeSearchKeyword,
+  parseDateRangeInput,
+} from '../src/utils/validation.js';
 
 function createMockRes() {
   const headers: Record<string, string> = {};
@@ -125,6 +130,9 @@ test('HTML/XML escaping, callback safety, validation, and log redaction', () => 
 
   assert.equal(normalizeTransactionId('trx-20261213-abcd1234'), 'TRX-20261213-ABCD1234');
   assert.equal(normalizeTransactionId('DROP TABLE transactions;'), null);
+  assert.equal(normalizeSearchKeyword('  Telkomsel\u0000   10k  '), 'Telkomsel 10k');
+  assert.equal(normalizeSearchKeyword('   \u0007 '), null);
+  assert.equal(normalizeSearchKeyword('x'.repeat(65)), null);
   assert.deepEqual(parseDateRangeInput('2026-12-01..2026-12-13'), {
     dateFrom: '2026-12-01',
     dateTo: '2026-12-13',

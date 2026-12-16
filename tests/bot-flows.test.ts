@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { Update } from 'grammy/types';
 import { createBot } from '../src/bot/instance.js';
 import { ADMIN_MODE_TAGS } from '../src/bot/handlers/admin.js';
+import { CUSTOMER_MODE_TAGS } from '../src/bot/handlers/history.js';
 import { BotEnv } from '../src/config/env.js';
 import { HistoryService } from '../src/services/history.js';
 import { ReceiptBackendAdapter } from '../src/services/pulsa-sync-adapter.js';
@@ -297,4 +298,151 @@ test('Admin can run /admin, stats, and 3 distinct identity searches', async () =
     telegramUserId: '111222333',
   });
   assert.ok(apiCalls.length > 0);
+});
+
+test('Customer /filter, /cari, callback filters, and reply prompts strictly enforce ctx.from.id and group privacy', async () => {
+  const { bot, apiCalls, adapterCalls } = createTestBotHarness();
+  const customerId = 555666777;
+
+  // /filter opens filter menu in private DM
+  await bot.handleUpdate({
+    update_id: 10,
+    message: {
+      message_id: 30,
+      date: 1797177600,
+      chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+      from: { id: customerId, is_bot: false, first_name: 'Pelanggan' },
+      text: '/filter',
+      entities: [{ offset: 0, length: 7, type: 'bot_command' }],
+    },
+  });
+  const filterMenuMsg = apiCalls.find((c) => c.method === 'sendMessage');
+  assert.ok(String(filterMenuMsg?.payload.text).includes('FILTER & CARI NOTA TRANSAKSI'));
+
+  // /cari Telkomsel queries customer history using ctx.from.id
+  apiCalls.length = 0;
+  adapterCalls.length = 0;
+  await bot.handleUpdate({
+    update_id: 11,
+    message: {
+      message_id: 31,
+      date: 1797177600,
+      chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+      from: { id: customerId, is_bot: false, first_name: 'Pelanggan' },
+      text: '/cari Telkomsel',
+      entities: [{ offset: 0, length: 5, type: 'bot_command' }],
+    },
+  });
+  const cariCall = adapterCalls.find((c) => c.fn === 'getCustomerHistory');
+  assert.equal((cariCall?.args as Record<string, unknown>).telegramUserId, '555666777');
+  assert.equal((cariCall?.args as Record<string, unknown>).query, 'Telkomsel');
+
+  // Filter callback h:f:S:7 and pagination h:fn:S:7:c100
+  apiCalls.length = 0;
+  adapterCalls.length = 0;
+  await bot.handleUpdate({
+    update_id: 12,
+    callback_query: {
+      id: 'cb-filter-1',
+      from: { id: customerId, is_bot: false, first_name: 'Pelanggan' },
+      chat_instance: 'ci-cust-1',
+      message: {
+        message_id: 32,
+        date: 1797177600,
+        chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+        text: 'Filter',
+      },
+      data: 'h:f:S:7',
+    },
+  });
+  await bot.handleUpdate({
+    update_id: 13,
+    callback_query: {
+      id: 'cb-filter-2',
+      from: { id: customerId, is_bot: false, first_name: 'Pelanggan' },
+      chat_instance: 'ci-cust-1',
+      message: {
+        message_id: 32,
+        date: 1797177600,
+        chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+        text: 'Filter',
+      },
+      data: 'h:fn:S:7:c100',
+    },
+  });
+  const historyCalls = adapterCalls.filter((c) => c.fn === 'getCustomerHistory');
+  const firstCall = historyCalls.find((c) => (c.args as Record<string, unknown>).cursor === null);
+  const secondCall = historyCalls.find((c) => (c.args as Record<string, unknown>).cursor === 'c100');
+  assert.ok(firstCall);
+  assert.ok(secondCall);
+  const firstArgs = firstCall.args as Record<string, unknown>;
+  const secondArgs = secondCall.args as Record<string, unknown>;
+  assert.equal(firstArgs.telegramUserId, '555666777');
+  assert.equal(firstArgs.status, 'SUCCESS');
+  assert.ok(typeof firstArgs.dateFrom === 'string' && typeof firstArgs.dateTo === 'string');
+  assert.equal(secondArgs.cursor, 'c100');
+  assert.equal(secondArgs.status, 'SUCCESS');
+
+  // Reply prompt for custom date range
+  adapterCalls.length = 0;
+  await bot.handleUpdate({
+    update_id: 14,
+    message: {
+      message_id: 33,
+      date: 1797177600,
+      chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+      from: { id: customerId, is_bot: false, first_name: 'Pelanggan' },
+      text: '2026-12-01..2026-12-13',
+      reply_to_message: {
+        message_id: 32,
+        date: 1797177500,
+        chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+        text: `${CUSTOMER_MODE_TAGS.DATE_FILTER}\nBalas pesan ini`,
+        reply_to_message: undefined,
+      },
+    },
+  });
+  const dateReplyCall = adapterCalls.find((c) => c.fn === 'getCustomerHistory');
+  assert.equal((dateReplyCall?.args as Record<string, unknown>).dateFrom, '2026-12-01');
+  assert.equal((dateReplyCall?.args as Record<string, unknown>).dateTo, '2026-12-13');
+
+  // Reply prompt for keyword filter
+  adapterCalls.length = 0;
+  await bot.handleUpdate({
+    update_id: 15,
+    message: {
+      message_id: 34,
+      date: 1797177600,
+      chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+      from: { id: customerId, is_bot: false, first_name: 'Pelanggan' },
+      text: '081234567890',
+      reply_to_message: {
+        message_id: 32,
+        date: 1797177500,
+        chat: { id: customerId, type: 'private', first_name: 'Pelanggan' },
+        text: `${CUSTOMER_MODE_TAGS.KEYWORD_FILTER}\nBalas pesan ini`,
+        reply_to_message: undefined,
+      },
+    },
+  });
+  const kwReplyCall = adapterCalls.find((c) => c.fn === 'getCustomerHistory');
+  assert.equal((kwReplyCall?.args as Record<string, unknown>).query, '081234567890');
+
+  // Group privacy guard on /filter
+  apiCalls.length = 0;
+  adapterCalls.length = 0;
+  await bot.handleUpdate({
+    update_id: 16,
+    message: {
+      message_id: 35,
+      date: 1797177600,
+      chat: { id: -10012345, type: 'supergroup', title: 'Grup Pulsa' },
+      from: { id: customerId, is_bot: false, first_name: 'Pelanggan' },
+      text: '/filter',
+      entities: [{ offset: 0, length: 7, type: 'bot_command' }],
+    },
+  });
+  assert.equal(adapterCalls.length, 0);
+  const groupFilterMsg = apiCalls.find((c) => c.method === 'sendMessage');
+  assert.ok(JSON.stringify(groupFilterMsg?.payload.reply_markup).includes('?start=filter'));
 });

@@ -159,7 +159,7 @@ Jika tidak valid, kembalikan **HTTP `403`**:
 
 ---
 
-### B. Riwayat Transaksi Pelanggan (Cursor Pagination)
+### B. Riwayat Transaksi Pelanggan (Cursor Pagination & Filter Opsional)
 `POST /api/internal/receipt/history`
 
 **Request Body:**
@@ -167,10 +167,20 @@ Jika tidak valid, kembalikan **HTTP `403`**:
 {
   "telegramUserId": "123456789",
   "limit": 5,
-  "cursor": null
+  "cursor": null,
+  "status": "SUCCESS",
+  "dateFrom": "2026-12-01",
+  "dateTo": "2026-12-13",
+  "query": "Telkomsel"
 }
 ```
-> **Catatan Pagination:** Disarankan `cursor` berupa string ID baris ringkas (mis. `"1042"`) atau token <= 40 byte agar muat dalam batas `callback_data` 64 byte Telegram. `limit` default `5` (maks `25`). Sertakan `prevCursor` bila mendukung navigasi mundur langsung.
+> **Catatan Filter & Pagination:**
+> - `status`, `dateFrom`, `dateTo`, dan `query` bersifat **opsional** (dikirim oleh bot hanya jika pelanggan mengaktifkan filter).
+> - `status`: `'SUCCESS' | 'PENDING' | 'FAILED'` atau `transaction_status` spesifik.
+> - `dateFrom` & `dateTo`: format `YYYY-MM-DD` dihitung terhadap zona waktu toko **`Asia/Jakarta` (WIB)**.
+> - `query`: kata kunci pencarian substring case-insensitive pada `transaction_id`, `product_name_snapshot`, `product_sku_snapshot`, atau `destination`.
+> - Filter **wajib tetap digabung** dengan validasi kepemilikan `customer_identities` (`platform = 'TELEGRAM'` AND `platform_user_id = telegramUserId`). Bot juga memiliki fallback post-filtering untuk kompatibilitas mundur.
+> - Disarankan `cursor` berupa string ID baris ringkas (mis. `"1042"`) atau token <= 40 byte agar muat dalam batas `callback_data` 64 byte Telegram. `limit` default `5` (maks `25`). Sertakan `prevCursor` bila mendukung navigasi mundur langsung.
 
 **Response `200 OK`:**
 ```json

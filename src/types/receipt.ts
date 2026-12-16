@@ -88,6 +88,17 @@ export interface AdminLookupResponse {
   items: ReceiptItem[];
 }
 
+export interface CustomerHistoryFilter {
+  telegramUserId: string;
+  limit: number;
+  cursor: string | null;
+  status?: ReceiptStatusGroup | TransactionStatus;
+  dateFrom?: string;
+  dateTo?: string;
+  query?: string;
+  timeZone?: string;
+}
+
 export interface AdminHistoryFilter {
   adminTelegramId: string;
   limit: number;

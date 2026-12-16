@@ -31,6 +31,12 @@ export function normalizePulsaSyncUserId(input: string): string | null {
   return cleaned;
 }
 
+export function normalizeSearchKeyword(input: string): string | null {
+  const cleaned = sanitizeControlChars(input).replace(/\s+/g, ' ');
+  if (cleaned.length < 1 || cleaned.length > 64) return null;
+  return cleaned;
+}
+
 export function isValidDateYmd(value: string): boolean {
   if (!DATE_YYYY_MM_DD_REGEX.test(value)) return false;
   const [y, m, d] = value.split('-').map((n) => Number.parseInt(n, 10));

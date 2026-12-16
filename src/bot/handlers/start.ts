@@ -19,7 +19,9 @@ const HELP_HTML =
   '<b>Perintah Pelanggan:</b>\n' +
   '• /start — Membuka menu utama bot\n' +
   '• /cek <code>TRX-...</code> — Cek nota berdasarkan ID transaksi\n' +
-  '• /riwayat — Melihat daftar riwayat transaksi Anda\n' +
+  '• /riwayat — Melihat riwayat & filter transaksi Anda\n' +
+  '• /filter — Membuka filter status, tanggal & pencarian nota\n' +
+  '• /cari <code>kata kunci</code> — Cari nota via produk/SKU/tujuan\n' +
   '• /help — Menampilkan panduan ini\n\n' +
   '<b>Catatan Keamanan & Privasi:</b>\n' +
   '• Anda hanya dapat melihat transaksi milik akun Telegram Anda sendiri.\n' +
@@ -38,7 +40,13 @@ export function registerStartHandlers(bot: Bot<BotContext>): void {
     const startPayload = (ctx.match ?? '').trim();
 
     if (startPayload === 'riwayat') {
-      await showCustomerHistory(ctx, null);
+      await showCustomerHistory(ctx, { cursor: null });
+      return;
+    }
+
+    if (startPayload === 'filter') {
+      const { showCustomerFilterMenu } = await import('./history.js');
+      await showCustomerFilterMenu(ctx);
       return;
     }
 

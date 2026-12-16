@@ -8,7 +8,10 @@ import { redactForLog } from '../utils/redaction.js';
 import { BotContext, BotServices } from './context.js';
 import { handleAdminReplyInput, registerAdminHandlers } from './handlers/admin.js';
 import { handleCustomerTextFallback, registerCustomerHandlers } from './handlers/customer.js';
-import { registerHistoryHandlers } from './handlers/history.js';
+import {
+  handleCustomerFilterReplyInput,
+  registerHistoryHandlers,
+} from './handlers/history.js';
 import { registerImageHandlers } from './handlers/image.js';
 import { registerReceiptHandlers } from './handlers/receipt.js';
 import { registerStartHandlers } from './handlers/start.js';
@@ -49,6 +52,9 @@ export function createBot(services: BotServices = createDefaultBotServices()): B
 
     const handledByAdmin = await handleAdminReplyInput(ctx, text);
     if (handledByAdmin) return;
+
+    const handledByCustomerFilter = await handleCustomerFilterReplyInput(ctx, text);
+    if (handledByCustomerFilter) return;
 
     await handleCustomerTextFallback(ctx, text);
   });

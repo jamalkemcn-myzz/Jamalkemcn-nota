@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BotEnv } from '../src/config/env.js';
 import { PulsaSyncApiClient, PulsaSyncApiError } from '../src/services/api.js';
-import { PulsaSyncReceiptAdapter } from '../src/services/pulsa-sync-adapter.js';
+import { HistoryService } from '../src/services/history.js';
+import { PulsaSyncReceiptAdapter, ReceiptBackendAdapter } from '../src/services/pulsa-sync-adapter.js';
+import { ReceiptItem } from '../src/types/receipt.js';
 
 const testEnv: BotEnv = {
   telegramBotToken: '123456:TESTTOKEN',
@@ -157,4 +159,170 @@ test('API client enforces timeout, response size limit, and schema validation', 
     telegramUserId: '123456789',
     isAdmin: false,
   });
+});
+
+test('PulsaSyncReceiptAdapter forwards optional customer filter params and omits absent ones', async () => {
+  const capturedBodies: Array<Record<string, unknown>> = [];
+
+  const client = new PulsaSyncApiClient({
+    env: testEnv,
+    fetchImpl: async (_input, init) => {
+      capturedBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          items: [],
+          pagination: { cursor: null, nextCursor: null, hasMore: false, limit: 5 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    },
+  });
+
+  const adapter = new PulsaSyncReceiptAdapter(client);
+  await adapter.getCustomerHistory({
+    telegramUserId: '123456789',
+    limit: 5,
+    cursor: null,
+    status: 'SUCCESS',
+    dateFrom: '2026-12-01',
+    dateTo: '2026-12-13',
+    query: 'Telkomsel',
+  });
+  await adapter.getCustomerHistory({
+    telegramUserId: '123456789',
+    limit: 5,
+    cursor: 'c1',
+  });
+
+  assert.deepEqual(capturedBodies[0], {
+    telegramUserId: '123456789',
+    limit: 5,
+    cursor: null,
+    status: 'SUCCESS',
+    dateFrom: '2026-12-01',
+    dateTo: '2026-12-13',
+    query: 'Telkomsel',
+  });
+  assert.deepEqual(capturedBodies[1], {
+    telegramUserId: '123456789',
+    limit: 5,
+    cursor: 'c1',
+  });
+});
+
+test('HistoryService applies backward-compatible fallback filtering across pages', async () => {
+  const itemsPage1: ReceiptItem[] = [
+    {
+      transactionId: 'TRX-20261213-FAIL0001',
+      status: 'FAILED',
+      rawStatus: 'FAILED',
+      productName: 'Telkomsel 10.000',
+      sku: 'TSEL10',
+      targetNumber: '081234567890',
+      paymentMethod: 'QRIS',
+      totalAmount: 11500,
+      discountAmount: 0,
+      couponCode: null,
+      sn: null,
+      createdAt: '2026-12-13T04:10:00.000Z',
+    },
+    {
+      transactionId: 'TRX-20261210-OK000001',
+      status: 'SUCCESS',
+      rawStatus: 'SUCCESS',
+      productName: 'Indosat 25.000',
+      sku: 'ISAT25',
+      targetNumber: '085712345678',
+      paymentMethod: 'BALANCE',
+      totalAmount: 25500,
+      discountAmount: 0,
+      couponCode: null,
+      sn: 'SN-ISAT-1',
+      createdAt: '2026-12-10T04:10:00.000Z',
+    },
+  ];
+  const itemsPage2: ReceiptItem[] = [
+    {
+      transactionId: 'TRX-20261213-OK000002',
+      status: 'SUCCESS',
+      rawStatus: 'SUCCESS',
+      productName: 'Telkomsel 50.000',
+      sku: 'TSEL50',
+      targetNumber: '081234567890',
+      paymentMethod: 'QRIS',
+      totalAmount: 50500,
+      discountAmount: 0,
+      couponCode: null,
+      sn: 'SN-TSEL-2',
+      createdAt: '2026-12-13T18:00:00.000Z', // 2026-12-14 01:00 WIB -> outside 2026-12-13
+    },
+    {
+      transactionId: 'TRX-20261213-OK000003',
+      status: 'SUCCESS',
+      rawStatus: 'SUCCESS',
+      productName: 'Telkomsel 20.000',
+      sku: 'TSEL20',
+      targetNumber: '081234567890',
+      paymentMethod: 'QRIS',
+      totalAmount: 21000,
+      discountAmount: 0,
+      couponCode: null,
+      sn: 'SN-TSEL-3',
+      createdAt: '2026-12-13T10:00:00.000Z', // 2026-12-13 17:00 WIB -> matches
+    },
+  ];
+
+  let calls = 0;
+  const stubAdapter: ReceiptBackendAdapter = {
+    async lookupCustomerReceipt() {
+      throw new Error('not used');
+    },
+    async getCustomerHistory(params) {
+      calls += 1;
+      if (params.cursor === null) {
+        return {
+          ok: true,
+          items: itemsPage1,
+          pagination: { cursor: null, nextCursor: 'p2', hasMore: true, limit: 5 },
+        };
+      }
+      return {
+        ok: true,
+        items: itemsPage2,
+        pagination: { cursor: 'p2', nextCursor: null, hasMore: false, limit: 5 },
+      };
+    },
+    async adminLookup() {
+      throw new Error('not used');
+    },
+    async adminHistory() {
+      throw new Error('not used');
+    },
+    async adminStatistics() {
+      throw new Error('not used');
+    },
+    async trackBotUsage() {
+      // no-op
+    },
+    async adminBotStatistics() {
+      throw new Error('not used');
+    },
+  };
+
+  const service = new HistoryService(stubAdapter);
+  const res = await service.getCustomerHistory({
+    telegramUserId: '123456789',
+    limit: 5,
+    cursor: null,
+    status: 'SUCCESS',
+    dateFrom: '2026-12-13',
+    dateTo: '2026-12-13',
+    query: 'telkomsel',
+    timeZone: 'Asia/Jakarta',
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(res.items.length, 1);
+  assert.equal(res.items[0].transactionId, 'TRX-20261213-OK000003');
 });

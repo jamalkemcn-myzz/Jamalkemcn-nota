@@ -23,9 +23,9 @@ Dirancang **stateless** tanpa database tambahan, berjalan di **Vercel Serverless
 │   │   ├── middleware.ts          # Auth dari ctx.from.id, Admin RBAC, Guard privasi grup
 │   │   ├── webhook-security.ts    # Validasi x-telegram-bot-api-secret-token (timingSafeEqual)
 │   │   └── handlers/
-│   │       ├── start.ts           # /start, deep link (?start=cek_TRX / ?start=riwayat), /help
+│   │       ├── start.ts           # /start, deep link (?start=cek_TRX / riwayat / filter), /help
 │   │       ├── customer.ts        # /cek, prompt ID transaksi & deteksi TRX-...
-│   │       ├── history.ts         # /riwayat & cursor pagination
+│   │       ├── history.ts         # /riwayat, /filter, /cari & cursor pagination + filter pelanggan
 │   │       ├── receipt.ts         # Tampilan & refresh nota HTML
 │   │       ├── image.ts           # Render & kirim gambar nota PNG tanpa simpan ke disk
 │   │       └── admin.ts           # /admin READ-ONLY panel, pencarian 3 identitas, filter, statistik
@@ -164,8 +164,9 @@ npm run build
 1. **Pelanggan — Lookup & Kepemilikan**:
    - Jalankan `/start`, tekan **Cek Nota Transaksi**, kirim ID transaksi milik sendiri → nota tampil lengkap.
    - Kirim ID transaksi milik akun lain / tidak ada → tampil pesan netral `"Transaksi tidak ditemukan atau bukan milik akun Telegram Anda."`.
-2. **Pelanggan — Riwayat & Pagination**:
-   - Jalankan `/riwayat` → menampilkan maks. 5 transaksi per halaman dengan tombol `Berikutnya ▶️` / `◀️ Sebelumnya`.
+2. **Pelanggan — Riwayat, Filter & Pagination**:
+   - Jalankan `/riwayat` → menampilkan maks. 5 transaksi per halaman dengan filter cepat status/tanggal/kata kunci dan tombol `Berikutnya ▶️` / `◀️ Sebelumnya`.
+   - Jalankan `/filter` atau `/cari Telkomsel` → memfilter transaksi milik sendiri berdasarkan status, rentang tanggal WIB, produk, SKU, nomor tujuan, atau ID transaksi.
 3. **Pelanggan — Gambar Nota PNG**:
    - Tekan **🖼️ Buat Nota Gambar** pada transaksi biasa, token PLN 20 digit, dan produk dengan SN multi-baris `-Key : Value` → gambar PNG hitam-putih dengan watermark `Pulsa Sync` terkirim tanpa teks terpotong.
 4. **Privasi Grup & Deep Link**:

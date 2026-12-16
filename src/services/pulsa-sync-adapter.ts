@@ -6,6 +6,7 @@ import {
   AdminLookupResponse,
   AdminTransactionStatisticsResponse,
   BotUsageTrackPayload,
+  CustomerHistoryFilter,
   LookupReceiptResponse,
   PaginatedReceiptsResponse,
   ReceiptItem,
@@ -234,11 +235,7 @@ export interface ReceiptBackendAdapter {
     telegramUserId: string;
   }): Promise<LookupReceiptResponse>;
 
-  getCustomerHistory(params: {
-    telegramUserId: string;
-    limit: number;
-    cursor: string | null;
-  }): Promise<PaginatedReceiptsResponse>;
+  getCustomerHistory(params: CustomerHistoryFilter): Promise<PaginatedReceiptsResponse>;
 
   adminLookup(params: AdminLookupQuery): Promise<AdminLookupResponse>;
 
@@ -299,18 +296,20 @@ export class PulsaSyncReceiptAdapter implements ReceiptBackendAdapter {
     }
   }
 
-  async getCustomerHistory(params: {
-    telegramUserId: string;
-    limit: number;
-    cursor: string | null;
-  }): Promise<PaginatedReceiptsResponse> {
+  async getCustomerHistory(params: CustomerHistoryFilter): Promise<PaginatedReceiptsResponse> {
+    const payload: Record<string, unknown> = {
+      telegramUserId: params.telegramUserId,
+      limit: params.limit,
+      cursor: params.cursor,
+    };
+    if (params.status) payload.status = params.status;
+    if (params.dateFrom) payload.dateFrom = params.dateFrom;
+    if (params.dateTo) payload.dateTo = params.dateTo;
+    if (params.query) payload.query = params.query;
+
     const res = await this.client.postJson(
       INTERNAL_API_ENDPOINTS.customerHistory,
-      {
-        telegramUserId: params.telegramUserId,
-        limit: params.limit,
-        cursor: params.cursor,
-      },
+      payload,
       paginatedHistoryResponseSchema
     );
 

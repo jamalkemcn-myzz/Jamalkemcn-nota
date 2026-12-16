@@ -19,13 +19,35 @@ export function codeToStatusFilter(code: string): ReceiptStatusGroup | undefined
   return undefined;
 }
 
+export type CustomerStatusFilterCode = 'A' | 'S' | 'P' | 'F';
+export type CustomerDateRangeCode = '0' | '1' | '7' | '3';
+
 export function buildCustomerMainMenuKeyboard(): InlineKeyboard {
   return new InlineKeyboard()
     .text('🧾 Cek Nota Transaksi', 'm:lookup')
     .row()
     .text('📜 Riwayat Transaksi', 'h:p:')
+    .text('🔎 Filter & Cari Nota', 'h:filter')
     .row()
     .text('ℹ️ Bantuan', 'm:help');
+}
+
+export function buildCustomerFilterMenuKeyboard(): InlineKeyboard {
+  return new InlineKeyboard()
+    .text('✅ Sukses', 'h:f:S:0')
+    .text('⏳ Pending', 'h:f:P:0')
+    .text('❌ Gagal', 'h:f:F:0')
+    .row()
+    .text('Hari Ini', 'h:f:A:1')
+    .text('7 Hari', 'h:f:A:7')
+    .text('30 Hari', 'h:f:A:3')
+    .row()
+    .text('📅 Rentang Tanggal Custom', 'h:f:custom')
+    .row()
+    .text('🔎 Cari Produk / Tujuan / ID', 'h:s:kw')
+    .row()
+    .text('📜 Semua Riwayat', 'h:p:')
+    .text('🏠 Menu Utama', 'm:home');
 }
 
 export function buildReceiptActionsKeyboard(
@@ -51,9 +73,18 @@ export function buildReceiptActionsKeyboard(
 
 export function buildCustomerHistoryKeyboard(
   items: ReceiptItem[],
-  pagination: CursorPagination
+  pagination: CursorPagination,
+  filterState: {
+    statusCode?: CustomerStatusFilterCode;
+    rangeCode?: CustomerDateRangeCode;
+    hasCustomFilter?: boolean;
+  } = {}
 ): InlineKeyboard {
   const kb = new InlineKeyboard();
+  const statusCode: CustomerStatusFilterCode = filterState.statusCode ?? 'A';
+  const rangeCode: CustomerDateRangeCode = filterState.rangeCode ?? '0';
+  const isFiltered =
+    statusCode !== 'A' || rangeCode !== '0' || Boolean(filterState.hasCustomFilter);
 
   for (const item of items) {
     const shortStatus = item.status === 'SUCCESS' ? '✅' : item.status === 'FAILED' ? '❌' : '⏳';
@@ -63,21 +94,42 @@ export function buildCustomerHistoryKeyboard(
     ).row();
   }
 
+  // Filter status row
+  kb.text(statusCode === 'A' ? '• Semua' : 'Semua', `h:f:A:${rangeCode}`)
+    .text(statusCode === 'S' ? '• ✅' : '✅ Sukses', `h:f:S:${rangeCode}`)
+    .text(statusCode === 'P' ? '• ⏳' : '⏳ Pending', `h:f:P:${rangeCode}`)
+    .text(statusCode === 'F' ? '• ❌' : '❌ Gagal', `h:f:F:${rangeCode}`)
+    .row();
+
+  // Filter date range row
+  kb.text(rangeCode === '0' && !filterState.hasCustomFilter ? '• Semua Tgl' : 'Semua Tgl', `h:f:${statusCode}:0`)
+    .text(rangeCode === '1' ? '• Hari Ini' : 'Hari Ini', `h:f:${statusCode}:1`)
+    .text(rangeCode === '7' ? '• 7 Hari' : '7 Hari', `h:f:${statusCode}:7`)
+    .text('📅 Custom', 'h:f:custom')
+    .row();
+
+  // Search keyword & reset row
+  kb.text('🔎 Cari Produk/Tujuan', 'h:s:kw');
+  if (isFiltered) {
+    kb.text('🔄 Reset Filter', 'h:p:');
+  }
+  kb.row();
+
+  // Pagination row
   const hasPrev = Boolean(pagination.cursor) || Boolean(pagination.prevCursor);
+  const nextPrefix = isFiltered ? `h:fn:${statusCode}:${rangeCode}:` : 'h:n:';
+  const resetCb = isFiltered ? `h:f:${statusCode}:${rangeCode}` : 'h:p:';
   const nextCb =
     pagination.hasMore && pagination.nextCursor
-      ? safeCallbackData(`h:n:${pagination.nextCursor}`, '')
+      ? safeCallbackData(`${nextPrefix}${pagination.nextCursor}`, '')
       : '';
+  const prevCb = pagination.prevCursor
+    ? safeCallbackData(`${nextPrefix}${pagination.prevCursor}`, resetCb)
+    : resetCb;
 
   if (hasPrev && nextCb) {
-    const prevCb = pagination.prevCursor
-      ? safeCallbackData(`h:n:${pagination.prevCursor}`, 'h:p:')
-      : 'h:p:';
     kb.text('◀️ Sebelumnya', prevCb).text('Berikutnya ▶️', nextCb).row();
   } else if (hasPrev) {
-    const prevCb = pagination.prevCursor
-      ? safeCallbackData(`h:n:${pagination.prevCursor}`, 'h:p:')
-      : 'h:p:';
     kb.text('◀️ Sebelumnya', prevCb).row();
   } else if (nextCb) {
     kb.text('Berikutnya ▶️', nextCb).row();
